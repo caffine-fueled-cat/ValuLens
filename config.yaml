@@ -1,0 +1,102 @@
+# ==============================================================================
+# ValuLens: Configuration & Financial Assumptions
+# ==============================================================================
+# All macroeconomic and company-specific assumptions reside here for complete
+# transparency and auditability. No hardcoded valuation assumptions in code.
+
+# Target Company
+ticker: "TCS.NS"
+company_name: "Tata Consultancy Services Ltd."
+sector: "Information Technology"
+industry: "IT Services & Consulting"
+
+# Reporting Conventions
+currency: "INR"
+unit: "Crores"               # 1 Crore = 10,000,000 (10 Million)
+crore_multiplier: 10000000.0 # Divide raw figures by 1e7 to convert to Crores
+
+# Macroeconomic & Capital Structure Parameters (India Specific)
+macro:
+  # India 10-Year Government Securities Yield (Benchmark Risk-Free Rate)
+  # Source: Reserve Bank of India (RBI) / Clearing Corporation of India (CCIL)
+  risk_free_rate: 0.0705     # 7.05%
+
+  # Equity Risk Premium for India (Mature Market ERP + Country Risk Premium)
+  # Source: Prof. Aswath Damodaran (NYU Stern), Country Risk Premiums — India (January 2026 update)
+  equity_risk_premium: 0.0650 # 6.50%
+
+  # Effective Corporate Tax Rate in India under Section 115BAA
+  # Breakdown: 22.0% base tax + 10.0% surcharge + 4.0% health & education cess
+  # Formula: 0.22 * (1 + 0.10) * (1 + 0.04) = 25.168% ≈ 25.17%
+  marginal_tax_rate: 0.2517  # 25.17%
+
+  # Long-term Terminal Growth Rate (Perpetuity Growth Rate)
+  # Must strictly be lower than long-term Indian nominal GDP growth (~6.0%-7.0%)
+  # Aligned with RBI medium-term inflation target band of 4.0%
+  terminal_growth_rate: 0.0450 # 4.50%
+
+# DCF Projection Model Configuration
+dcf:
+  forecast_years: 5
+
+  # Baseline revenue projection approach:
+  # "historical_cagr" -> Uses 3-year or 5-year CAGR
+  # "linear_regression" -> OLS fit on historical revenue
+  # "manual" -> Uses manual_revenue_growth_rates list below
+  revenue_growth_method: "historical_cagr"
+  cagr_lookback_years: 3
+
+  # 5-year growth path shape:
+  # "flat" -> constant at base growth (default)
+  # "fade_to_g" -> linear fade from base growth in Year 1 to terminal_growth_rate in Year 5
+  # "latest_yoy" -> flat at the latest historical YoY revenue growth rate
+  revenue_growth_path: "flat"
+
+  # Optional Manual Overrides (set to null to use dynamic baseline)
+  manual_revenue_growth_rates: null # Example: [0.08, 0.075, 0.07, 0.065, 0.06]
+  override_ebit_margin: null        # Example: 0.245 (24.5%)
+  override_wacc: null               # Example: 0.115 (11.5%)
+
+  # Working Capital & Reinvestment Parameters
+  # If null, the model uses the 3-year historical average % of revenue
+  da_pct_revenue: null
+  capex_pct_revenue: null
+  nwc_pct_revenue: null
+  # NWC projection method: "incremental_historic" (delta NWC / delta Revenue, default) | "level_pct" (NWC / Revenue)
+  nwc_method: "incremental_historic"
+  # Normalised terminal year Capex-to-D&A ratio (1.0 = steady-state replacement)
+  terminal_capex_to_da: 1.0
+
+  # Sanity & Risk Controls
+  tv_warn_threshold_pct: 75.0       # Warning if PV of TV exceeds 75% of Enterprise Value
+  exit_multiple_metric: "EV/EBITDA"
+  exit_multiple_source: "peer_median" # "peer_median" (primary peers) | "fallback"
+  exit_multiple_fallback: 20.0      # Fallback exit multiple if peer median unavailable
+
+# Comparable Companies Analysis (Comps)
+comps:
+  target_sector: "Technology"
+  # Primary peers: Large-cap Indian IT services (used by default)
+  primary_peers:
+    - "INFY.NS"       # Infosys
+    - "HCLTECH.NS"    # HCL Technologies
+    - "WIPRO.NS"      # Wipro
+    - "TECHM.NS"      # Tech Mahindra
+  # Secondary peers: Mid-cap Indian IT services (optional toggle)
+  # Note: LTIM.NS returns 404 from Yahoo Finance and is excluded if unavailable.
+  secondary_peers:
+    - "PERSISTENT.NS" # Persistent Systems
+    - "COFORGE.NS"    # Coforge Ltd
+    - "MPHASIS.NS"    # Mphasis Ltd
+  include_secondary_peers: false
+  min_peers: 3
+  max_peers: 7
+
+# FX fallback if live USDINR=X fetch fails
+fx_fallback_usdinr: 92.0
+
+# Cache Policy (Prevents repeated API calls during development & testing)
+cache:
+  cache_dir: "data"
+  cache_expiry_hours: 24
+  force_refresh: false
